@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>光合作用光反应模拟 - 状态机架构版</title>
+</head>
+<body>
+  <div class="header">
+    <h1>🌱 光合作用光反应模拟 - 状态机架构版</h1>
+    <div class="subtitle">Electron Transfer Chain: State Machine Pattern • 解耦设计 • 可扩展架构</div>
+  </div>
+  <div class="container">
+    <div class="main-panel">
+      <div class="canvas-container">
+        <canvas id="simulationCanvas"></canvas>
+      </div>
+      <div class="controls">
+        <div class="control-group">
+          <h3>⚡ 光强度调节</h3>
+          <label>光强</label>
+          <input type="range" id="lightIntensity" min="0" max="100" value="50">
+          <div class="value-display" id="lightIntensityValue">50%</div>
+        </div>
+        <div class="control-group">
+          <h3>🌈 光波长调节</h3>
+          <label>波长 (nm)</label>
+          <input type="range" id="wavelength" min="400" max="700" value="500">
+          <div class="value-display" id="wavelengthValue">500 nm</div>
+        </div>
+      </div>
+      <div class="stats">
+        <div class="stat-item">
+          <div class="stat-label">活跃电子</div>
+          <div class="stat-value" id="activeElectrons">0</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-label">完成传递</div>
+          <div class="stat-value" id="completedElectrons">0</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-label">PSII等待</div>
+          <div class="stat-value" id="atPSII">0</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-label">PSI等待</div>
+          <div class="stat-value" id="atPSI">0</div>
+        </div>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-success" id="startBtn">▶ 开始</button>
+        <button class="btn btn-warning" id="pauseBtn">⏸ 暂停</button>
+        <button class="btn btn-danger" id="resetBtn">🔄 重置</button>
+        <button class="btn" id="singleBtn">⚡ 单激发</button>
+      </div>
+    </div>
+    <div class="side-panel">
+      <div class="section">
+        <h3>🏗️ 架构设计优势</h3>
+        <div class="architecture-info">
+          <h4>逻辑层与动画层解耦</h4>
+          <ul>
+            <li><strong>ElectronStateMachine</strong>: 纯状态迁移逻辑</li>
+            <li><strong>ElectronAnimator</strong>: 独立渲染计算</li>
+            <li><strong>ElectronTransferChain</strong>: 管理器协调器</li>
+          </ul>
+          <h4>状态机特性</h4>
+          <ul>
+            <li>8个明确定义的状态节点</li>
+            <li>严格的状态迁移验证</li>
+            <li>事件驱动的状态通知</li>
+            <li>可扩展的状态转换图</li>
+          </ul>
+        </div>
+      </div>
+      <div class="section">
+        <h3>🔄 电子传递状态流程图</h3>
+        <div class="flow-diagram">
+IDLE → PSII → CYTOCHROME → PSI → NADP → COMPLETED<br>
+ ↓ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ↓ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ↓ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ↓ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ↓<br>
+光子 &nbsp; 传递 &nbsp;&nbsp; 质子泵 &nbsp; 光子 &nbsp; ATP合成
+        </div>
+      </div>
+      <div class="section">
+        <h3>📊 电子状态分布</h3>
+        <div class="state-legend">
+          <div class="state-item"><div class="state-dot idle"></div>IDLE (空闲)</div>
+          <div class="state-item"><div class="state-dot psii"></div>AT_PSII (PSII处)</div>
+          <div class="state-item"><div class="state-dot cyto"></div>AT_CYTO (细胞色素)</div>
+          <div class="state-item"><div class="state-dot psi"></div>AT_PSI (PSI处)</div>
+          <div class="state-item"><div class="state-dot nadp"></div>TO_NADP (去往NADP)</div>
+          <div class="state-item"><div class="state-dot completed"></div>COMPLETED (完成)</div>
+        </div>
+      </div>
+      <div class="section">
+        <h3>🔍 状态机调试输出</h3>
+        <div class="debug-info" id="debugOutput"></div>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="/src/js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>光合作用光反应模拟 - 状态机架构版</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a237e 0%, #0d47a1 50%, #01579b 100%);
+            min-height: 100vh;
+            color: #fff;
+            overflow-x: hidden;
+        }
+        .header {
+            text-align: center;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(10px);
+        }
+        .header h1 {
+            font-size: 24px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+        .header .subtitle {
+            font-size: 14px;
+            color: #90CAF9;
+            margin-top: 5px;
+        }
+        .container {
+            display: flex;
+            padding: 15px;
+            gap: 15px;
+        }
+        .main-panel {
+            flex: 2;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .canvas-container {
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 15px;
+            padding: 15px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+        #simulationCanvas {
+            width: 100%;
+            height: 350px;
+            border-radius: 10px;
+            background: linear-gradient(to bottom, #0a1628 0%, #1a3a5c 100%);
+        }
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+        .control-group {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 12px;
+            border-radius: 10px;
+            backdrop-filter: blur(5px);
+        }
+        .control-group h3 {
+            margin-bottom: 8px;
+            font-size: 14px;
+            color: #90CAF9;
+        }
+        .control-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 13px;
+        }
+        .control-group input[type="range"] {
+            width: 100%;
+            margin-bottom: 5px;
+        }
+        .value-display {
+            text-align: center;
+            font-weight: bold;
+            color: #FFD700;
+            font-size: 14px;
+        }
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+        }
+        .stat-item {
+            background: rgba(255, 255, 255, 0.15);
+            padding: 10px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .stat-label {
+            font-size: 11px;
+            color: #aaa;
+        }
+        .stat-value {
+            font-size: 20px;
+            font-weight: bold;
+            color: #00E5FF;
+        }
+        .side-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            min-width: 280px;
+        }
+        .section {
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 15px;
+            padding: 15px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+        .section h3 {
+            margin-bottom: 10px;
+            color: #90CAF9;
+            font-size: 14px;
+        }
+        .state-legend {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 6px;
+            font-size: 11px;
+        }
+        .state-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 8px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 4px;
+        }
+        .state-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+        .state-dot.idle { background: #666; }
+        .state-dot.psii { background: #4CAF50; }
+        .state-dot.cyto { background: #9C27B0; }
+        .state-dot.psi { background: #FF9800; }
+        .state-dot.nadp { background: #2196F3; }
+        .state-dot.completed { background: #00E5FF; }
+        .debug-info {
+            font-family: 'Consolas', monospace;
+            font-size: 10px;
+            background: rgba(0,0,0,0.3);
+            padding: 10px;
+            border-radius: 8px;
+            max-height: 150px;
+            overflow-y: auto;
+        }
+        .debug-line {
+            padding: 2px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        .btn-group {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .btn {
+            background: linear-gradient(135deg, #1976D2 0%, #1565C0 100%);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: transform 0.2s;
+            flex: 1;
+            min-width: 80px;
+        }
+        .btn:hover {
+            transform: translateY(-2px);
+        }
+        .btn-success {
+            background: linear-gradient(135deg, #388E3C 0%, #2E7D32 100%);
+        }
+        .btn-warning {
+            background: linear-gradient(135deg, #F57C00 0%, #EF6C00 100%);
+        }
+        .btn-danger {
+            background: linear-gradient(135deg, #D32F2F 0%, #C62828 100%);
+        }
+        .architecture-info {
+            background: rgba(255,255,255,0.05);
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 11px;
+            line-height: 1.6;
+        }
+        .architecture-info h4 {
+            color: #FFD700;
+            margin-bottom: 5px;
+        }
+        .architecture-info ul {
+            margin-left: 15px;
+        }
+        .flow-diagram {
+            text-align: center;
+            padding: 10px;
+            background: rgba(0,0,0,0.2);
+            border-radius: 8px;
+            margin-top: 10px;
+            font-family: 'Consolas', monospace;
+            font-size: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🌱 光合作用光反应模拟 - 状态机架构版</h1>
+        <div class="subtitle">Electron Transfer Chain: State Machine Pattern • 解耦设计 • 可扩展架构</div>
+    </div>
+    <div class="container">
+        <div class="main-panel">
+            <div class="canvas-container">
+                <canvas id="simulationCanvas"></canvas>
+            </div>
+            <div class="controls">
+                <div class="control-group">
+                    <h3>⚡ 光强度调节</h3>
+                    <label>光强</label>
+                    <input type="range" id="lightIntensity" min="0" max="100" value="50">
+                    <div class="value-display" id="lightIntensityValue">50%</div>
+                </div>
+                <div class="control-group">
+                    <h3>🌈 光波长调节</h3>
+                    <label>波长 (nm)</label>
+                    <input type="range" id="wavelength" min="400" max="700" value="500">
+                    <div class="value-display" id="wavelengthValue">500 nm</div>
+                </div>
+            </div>
+            <div class="stats">
+                <div class="stat-item">
+                    <div class="stat-label">活跃电子</div>
+                    <div class="stat-value" id="activeElectrons">0</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">完成传递</div>
+                    <div class="stat-value" id="completedElectrons">0</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">PSII等待</div>
+                    <div class="stat-value" id="atPSII">0</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">PSI等待</div>
+                    <div class="stat-value" id="atPSI">0</div>
+                </div>
+            </div>
+            <div class="btn-group">
+                <button class="btn btn-success" id="startBtn">▶ 开始</button>
+                <button class="btn btn-warning" id="pauseBtn">⏸ 暂停</button>
+                <button class="btn btn-danger" id="resetBtn">🔄 重置</button>
+                <button class="btn" id="singleBtn">⚡ 单激发</button>
+            </div>
+        </div>
+        <div class="side-panel">
+            <div class="section">
+                <h3>🏗️ 架构设计优势</h3>
+                <div class="architecture-info">
+                    <h4>逻辑层与动画层解耦</h4>
+                    <ul>
+                        <li><strong>ElectronStateMachine</strong>: 纯状态迁移逻辑</li>
+                        <li><strong>ElectronAnimator</strong>: 独立渲染计算</li>
+                        <li><strong>ElectronTransferChain</strong>: 管理器协调器</li>
+                    </ul>
+                    <h4>状态机特性</h4>
+                    <ul>
+                        <li>8个明确定义的状态节点</li>
+                        <li>严格的状态迁移验证</li>
+                        <li>事件驱动的状态通知</li>
+                        <li>可扩展的状态转换图</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="section">
+                <h3>🔄 电子传递状态流程图</h3>
+                <div class="flow-diagram">
+IDLE → PSII → CYTOCHROME → PSI → NADP → COMPLETED<br>
+ ↓ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ↓ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ↓ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ↓ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ↓<br>
+光子 &nbsp; 传递 &nbsp;&nbsp; 质子泵 &nbsp; 光子 &nbsp; ATP合成
+                </div>
+            </div>
+            <div class="section">
+                <h3>📊 电子状态分布</h3>
+                <div class="state-legend">
+                    <div class="state-item"><div class="state-dot idle"></div>IDLE (空闲)</div>
+                    <div class="state-item"><div class="state-dot psii"></div>AT_PSII (PSII处)</div>
+                    <div class="state-item"><div class="state-dot cyto"></div>AT_CYTO (细胞色素)</div>
+                    <div class="state-item"><div class="state-dot psi"></div>AT_PSI (PSI处)</div>
+                    <div class="state-item"><div class="state-dot nadp"></div>TO_NADP (去往NADP)</div>
+                    <div class="state-item"><div class="state-dot completed"></div>COMPLETED (完成)</div>
+                </div>
+            </div>
+            <div class="section">
+                <h3>🔍 状态机调试输出</h3>
+                <div class="debug-info" id="debugOutput"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const ElectronState = {
+            IDLE: 'idle',
+            AT_PSII: 'at_psii',
+            TO_CYTOCHROME: 'to_cytochrome',
+            AT_CYTOCHROME: 'at_cytochrome',
+            TO_PSI: 'to_psi',
+            AT_PSI: 'at_psi',
+            TO_NADP: 'to_nadp',
+            COMPLETED: 'completed'
+        };
+
+        const ElectronTransition = {
+            EXCITE_PSII: 'excite_psii',
+            START_TRANSFER: 'start_transfer',
+            REACH_CYTOCHROME: 'reach_cytochrome',
+            LEAVE_CYTOCHROME: 'leave_cytochrome',
+            REACH_PSI: 'reach_psi',
+            EXCITE_PSI: 'excite_psi',
+            LEAVE_PSI: 'leave_psi',
+            FINISH_TRANSFER: 'finish_transfer'
+        };
+
+        class ElectronStateMachine {
+            constructor(id, config = {}) {
+                this.id = id;
+                this.state = ElectronState.IDLE;
+                this.previousState = null;
+                this.transitionProgress = 0;
+                this.speed = config.speed || 0.02;
+                this.isActive = false;
+                
+                this.stateChangeHandlers = [];
+                this.transitionHandlers = [];
+                
+                this.transitionMap = this.buildTransitionMap();
+            }
+
+            buildTransitionMap() {
+                return {
+                    [ElectronState.IDLE]: {
+                        [ElectronTransition.EXCITE_PSII]: ElectronState.AT_PSII
+                    },
+                    [ElectronState.AT_PSII]: {
+                        [ElectronTransition.START_TRANSFER]: ElectronState.TO_CYTOCHROME
+                    },
+                    [ElectronState.TO_CYTOCHROME]: {
+                        [ElectronTransition.REACH_CYTOCHROME]: ElectronState.AT_CYTOCHROME
+                    },
+                    [ElectronState.AT_CYTOCHROME]: {
+                        [ElectronTransition.LEAVE_CYTOCHROME]: ElectronState.TO_PSI
+                    },
+                    [ElectronState.TO_PSI]: {
+                        [ElectronTransition.REACH_PSI]: ElectronState.AT_PSI
+                    },
+                    [ElectronState.AT_PSI]: {
+                        [ElectronTransition.EXCITE_PSI]: ElectronState.TO_NADP
+                    },
+                    [ElectronState.TO_NADP]: {
+                        [ElectronTransition.FINISH_TRANSFER]: ElectronState.COMPLETED
+                    }
+                };
+            }
+
+            canTransition(transition) {
+                const validTransitions = this.transitionMap[this.state];
+                return validTransitions && validTransitions[transition] !== undefined;
+            }
+
+            transition(transition) {
+                if (!this.canTransition(transition)) {
+                    console.warn(`Electron ${this.id}: Invalid transition ${transition} from state ${this.state}`);
+                    return false;
+                }
+
+                const nextState = this.transitionMap[this.state][transition];
+                this.previousState = this.state;
+                this.state = nextState;
+                this.transitionProgress = 0;
+                this.isActive = true;
+
+                this.notifyStateChange();
+                return true;
+            }
+
+            update(deltaTime = 1) {
+                if (!this.isActive || this.state === ElectronState.COMPLETED || this.state === ElectronState.IDLE) {
+                    return false;
+                }
+
+                const progressIncrement = this.speed * deltaTime;
+                this.transitionProgress = Math.min(this.transitionProgress + progressIncrement, 1);
+
+                if (this.transitionProgress >= 1) {
+                    this.autoTransition();
+                }
+
+                this.notifyTransitionUpdate();
+                return true;
+            }
+
+            autoTransition() {
+                const autoTransitions = {
+                    [ElectronState.TO_CYTOCHROME]: ElectronTransition.REACH_CYTOCHROME,
+                    [ElectronState.AT_CYTOCHROME]: ElectronTransition.LEAVE_CYTOCHROME,
+                    [ElectronState.TO_PSI]: ElectronTransition.REACH_PSI,
+                    [ElectronState.TO_NADP]: ElectronTransition.FINISH_TRANSFER
+                };
+
+                const transition = autoTransitions[this.state];
+                if (transition) {
+                    this.transition(transition);
+                }
+            }
+
+            exciteAtPSII() {
+                return this.transition(ElectronTransition.EXCITE_PSII);
+            }
+
+            startTransferFromPSII() {
+                return this.transition(ElectronTransition.START_TRANSFER);
+            }
+
+            exciteAtPSI() {
+                if (this.state === ElectronState.AT_PSI) {
+                    return this.transition(ElectronTransition.EXCITE_PSI);
+                }
+                return false;
+            }
+
+            onStateChange(handler) {
+                this.stateChangeHandlers.push(handler);
+            }
+
+            onTransitionUpdate(handler) {
+                this.transitionHandlers.push(handler);
+            }
+
+            notifyStateChange() {
+                this.stateChangeHandlers.forEach(handler => {
+                    handler(this.state, this.previousState, this);
+                });
+            }
+
+            notifyTransitionUpdate() {
+                this.transitionHandlers.forEach(handler => {
+                    handler(this.state, this.transitionProgress, this);
+                });
+            }
+
+            getState() { return this.state; }
+            getProgress() { return this.transitionProgress; }
+            isCompleted() { return this.state === ElectronState.COMPLETED; }
+
+            reset() {
+                this.state = ElectronState.IDLE;
+                this.previousState = null;
+                this.transitionProgress = 0;
+                this.isActive = false;
+                this.notifyStateChange();
+            }
+        }
+
+        class ElectronAnimator {
+            constructor(canvas, config = {}) {
+                this.canvas = canvas;
+                this.ctx = canvas.getContext('2d');
+                this.config = {
+                    membraneY: config.membraneY || 150,
+                    psIIX: config.psIIX || 200,
+                    cytochromeX: config.cytochromeX || 400,
+                    psIX: config.psIX || 600,
+                    nadpY: config.nadpY || 80,
+                    electronRadius: config.electronRadius || 6,
+                    glowIntensity: config.glowIntensity || 15,
+                    ...config
+                };
+                
+                this.electronPositions = new Map();
+            }
+
+            calculatePosition(state, progress) {
+                const { membraneY, psIIX, cytochromeX, psIX, nadpY } = this.config;
+
+                switch (state) {
+                    case ElectronState.IDLE:
+                    case ElectronState.AT_PSII:
+                        return { x: psIIX, y: membraneY };
+                    case ElectronState.TO_CYTOCHROME:
+                        return {
+                            x: this.lerp(psIIX, cytochromeX, progress),
+                            y: membraneY + Math.sin(progress * Math.PI) * 20
+                        };
+                    case ElectronState.AT_CYTOCHROME:
+                        return { x: cytochromeX, y: membraneY };
+                    case ElectronState.TO_PSI:
+                        return {
+                            x: this.lerp(cytochromeX, psIX, progress),
+                            y: membraneY + Math.sin(progress * Math.PI) * 15
+                        };
+                    case ElectronState.AT_PSI:
+                        return { x: psIX, y: membraneY };
+                    case ElectronState.TO_NADP:
+                        return {
+                            x: psIX,
+                            y: this.lerp(membraneY, nadpY, progress)
+                        };
+                    case ElectronState.COMPLETED:
+                        return { x: psIX, y: nadpY, opacity: 0 };
+                    default:
+                        return { x: psIIX, y: membraneY };
+                }
+            }
+
+            lerp(start, end, t) { return start + (end - start) * t; }
+
+            drawElectron(stateMachine) {
+                const position = this.calculatePosition(
+                    stateMachine.getState(),
+                    stateMachine.getProgress()
+                );
+
+                if (position.opacity === 0) return;
+
+                const { electronRadius, glowIntensity } = this.config;
+                const ctx = this.ctx;
+
+                ctx.save();
+                
+                const gradient = ctx.createRadialGradient(
+                    position.x, position.y, 0,
+                    position.x, position.y, glowIntensity
+                );
+                gradient.addColorStop(0, 'rgba(0, 229, 255, 0.8)');
+                gradient.addColorStop(0.5, 'rgba(0, 229, 255, 0.3)');
+                gradient.addColorStop(1, 'rgba(0, 229, 255, 0)');
+                
+                ctx.fillStyle = gradient;
+                ctx.beginPath();
+                ctx.arc(position.x, position.y, glowIntensity, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#00E5FF';
+                ctx.beginPath();
+                ctx.arc(position.x, position.y, electronRadius, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#FFFFFF';
+                ctx.font = 'bold 8px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('e⁻', position.x, position.y);
+
+                ctx.restore();
+                this.electronPositions.set(stateMachine.id, position);
+            }
+
+            drawElectronTrail(stateMachine, trailLength = 5) {
+                const { electronRadius } = this.config;
+                const ctx = this.ctx;
+                const state = stateMachine.getState();
+                const progress = stateMachine.getProgress();
+
+                for (let i = 1; i <= trailLength; i++) {
+                    const trailProgress = Math.max(0, progress - i * 0.05);
+                    const trailPosition = this.calculatePosition(state, trailProgress);
+                    const alpha = (1 - i / trailLength) * 0.3;
+
+                    ctx.fillStyle = `rgba(0, 229, 255, ${alpha})`;
+                    ctx.beginPath();
+                    ctx.arc(trailPosition.x, trailPosition.y, electronRadius * (1 - i / trailLength * 0.5), 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            drawAllElectrons(stateMachines, drawTrails = true) {
+                if (drawTrails) {
+                    stateMachines.forEach(sm => {
+                        if (!sm.isCompleted() && sm.isActive) this.drawElectronTrail(sm);
+                    });
+                }
+                stateMachines.forEach(sm => { if (!sm.isCompleted()) this.drawElectron(sm); });
+            }
+
+            updateConfig(newConfig) {
+                this.config = { ...this.config, ...newConfig };
+            }
+        }
+
+        class ElectronTransferChain {
+            constructor(canvas, config = {}) {
+                this.animator = new ElectronAnimator(canvas, config);
+                this.stateMachines = [];
+                this.maxElectrons = config.maxElectrons || 20;
+                this.electronIdCounter = 0;
+                
+                this.onElectronCompleteHandlers = [];
+                this.onElectronCreatedHandlers = [];
+            }
+
+            createElectron(config = {}) {
+                if (this.stateMachines.length >= this.maxElectrons) {
+                    const completedElectron = this.stateMachines.find(sm => sm.isCompleted());
+                    if (completedElectron) {
+                        completedElectron.reset();
+                        return completedElectron;
+                    }
+                    return null;
+                }
+
+                const electron = new ElectronStateMachine(++this.electronIdCounter, config);
+                
+                electron.onStateChange((newState, oldState, sm) => {
+                    if (newState === ElectronState.COMPLETED) {
+                        this.notifyElectronComplete(sm);
+                    }
+                });
+
+                this.stateMachines.push(electron);
+                this.notifyElectronCreated(electron);
+                return electron;
+            }
+
+            exciteElectronAtPSII() {
+                let electron = this.stateMachines.find(sm => sm.getState() === ElectronState.IDLE);
+                if (!electron) electron = this.createElectron();
+                if (electron) {
+                    electron.exciteAtPSII();
+                    setTimeout(() => electron.startTransferFromPSII(), 100);
+                }
+                return electron;
+            }
+
+            exciteElectronAtPSI() {
+                const electron = this.stateMachines.find(sm => sm.getState() === ElectronState.AT_PSI);
+                if (electron) electron.exciteAtPSI();
+                return electron;
+            }
+
+            update(deltaTime = 1) {
+                this.stateMachines.forEach(sm => sm.update(deltaTime));
+                this.cleanupCompletedElectrons();
+            }
+
+            cleanupCompletedElectrons() {
+                const completedCount = this.stateMachines.filter(sm => sm.isCompleted()).length;
+                if (completedCount > 5) {
+                    this.stateMachines = this.stateMachines.filter(sm => !sm.isCompleted());
+                }
+            }
+
+            draw(drawTrails = true) {
+                this.animator.drawAllElectrons(this.stateMachines, drawTrails);
+            }
+
+            getElectronStats() {
+                const stats = {
+                    total: this.stateMachines.length, active: 0, completed: 0, idle: 0, byState: {}
+                };
+                Object.values(ElectronState).forEach(state => stats.byState[state] = 0);
+                this.stateMachines.forEach(sm => {
+                    stats.byState[sm.getState()]++;
+                    if (sm.isCompleted()) stats.completed++;
+                    else if (sm.getState() === ElectronState.IDLE) stats.idle++;
+                    else if (sm.isActive) stats.active++;
+                });
+                return stats;
+            }
+
+            onElectronComplete(handler) { this.onElectronCompleteHandlers.push(handler); }
+            onElectronCreated(handler) { this.onElectronCreatedHandlers.push(handler); }
+            notifyElectronComplete(electron) { this.onElectronCompleteHandlers.forEach(h => h(electron)); }
+            notifyElectronCreated(electron) { this.onElectronCreatedHandlers.forEach(h => h(electron)); }
+
+            reset() {
+                this.stateMachines.forEach(sm => sm.reset());
+                this.stateMachines = [];
+                this.electronIdCounter = 0;
+            }
+
+            updateAnimatorConfig(config) { this.animator.updateConfig(config); }
+        }
+
+        class PhotosynthesisSimulation {
+            constructor() {
+                this.simCanvas = document.getElementById('simulationCanvas');
+                this.simCtx = this.simCanvas.getContext('2d');
+                this.resizeCanvas();
+                window.addEventListener('resize', () => this.resizeCanvas());
+
+                this.isRunning = false;
+                this.lightIntensity = 50;
+                this.wavelength = 500;
+                
+                this.completedCount = 0;
+                this.photonCount = 0;
+                this.debugLogs = [];
+
+                this.electronChain = new ElectronTransferChain(this.simCanvas, {
+                    membraneY: this.simCanvas.height * 0.4,
+                    psIIX: this.simCanvas.width * 0.25,
+                    cytochromeX: this.simCanvas.width * 0.5,
+                    psIX: this.simCanvas.width * 0.75,
+                    nadpY: this.simCanvas.height * 0.2
+                });
+
+                this.electronChain.onElectronCreated(e => this.logDebug(`CREATED: Electron #${e.id}`));
+                this.electronChain.onElectronComplete(e => {
+                    this.completedCount++;
+                    this.logDebug(`COMPLETED: Electron #${e.id} finished transfer`);
+                });
+
+                this.photons = [];
+                this.setupControls();
+                this.animate();
+            }
+
+            resizeCanvas() {
+                const rect = this.simCanvas.parentElement.getBoundingClientRect();
+                this.simCanvas.width = rect.width - 30;
+                this.simCanvas.height = 350;
+                
+                if (this.electronChain) {
+                    this.electronChain.updateAnimatorConfig({
+                        membraneY: this.simCanvas.height * 0.4,
+                        psIIX: this.simCanvas.width * 0.25,
+                        cytochromeX: this.simCanvas.width * 0.5,
+                        psIX: this.simCanvas.width * 0.75,
+                        nadpY: this.simCanvas.height * 0.2
+                    });
+                }
+            }
+
+            setupControls() {
+                const lightSlider = document.getElementById('lightIntensity');
+                const wavelengthSlider = document.getElementById('wavelength');
+
+                lightSlider.addEventListener('input', (e) => {
+                    this.lightIntensity = parseInt(e.target.value);
+                    document.getElementById('lightIntensityValue').textContent = this.lightIntensity + '%';
+                });
+
+                wavelengthSlider.addEventListener('input', (e) => {
+                    this.wavelength = parseInt(e.target.value);
+                    document.getElementById('wavelengthValue').textContent = this.wavelength + ' nm';
+                });
+
+                document.getElementById('startBtn').addEventListener('click', () => this.start());
+                document.getElementById('pauseBtn').addEventListener('click', () => this.pause());
+                document.getElementById('resetBtn').addEventListener('click', () => this.reset());
+                document.getElementById('singleBtn').addEventListener('click', () => this.singleExcite());
+            }
+
+            getWavelengthEfficiency() {
+                if (this.wavelength >= 420 && this.wavelength <= 480) return 0.9;
+                if (this.wavelength >= 630 && this.wavelength <= 680) return 0.85;
+                if (this.wavelength >= 500 && this.wavelength <= 600) return 0.2;
+                return 0.1;
+            }
+
+            wavelengthToColor() {
+                const w = this.wavelength;
+                if (w < 440) return `rgb(${Math.round((440 - w) / 40 * 255)}, 0, 255)`;
+                else if (w < 490) return 'rgb(0, 0, 255)';
+                else if (w < 510) return 'rgb(0, 255, 255)';
+                else if (w < 580) return 'rgb(0, 255, 0)';
+                else if (w < 640) return 'rgb(255, 255, 0)';
+                else return 'rgb(255, 0, 0)';
+            }
+
+            start() {
+                this.isRunning = true;
+                this.logDebug('SYSTEM: Simulation started');
+            }
+
+            pause() {
+                this.isRunning = false;
+                this.logDebug('SYSTEM: Simulation paused');
+            }
+
+            reset() {
+                this.isRunning = false;
+                this.electronChain.reset();
+                this.photons = [];
+                this.completedCount = 0;
+                this.photonCount = 0;
+                this.logDebug('SYSTEM: Simulation reset');
+                this.updateStats();
+            }
+
+            singleExcite() {
+                const e = this.electronChain.exciteElectronAtPSII();
+                if (e) {
+                    this.logDebug(`MANUAL: Excited electron #${e.id} at PSII`);
+                    this.photonCount++;
+                }
+            }
+
+            generatePhotons() {
+                if (this.lightIntensity <= 0) return;
+                
+                const efficiency = this.getWavelengthEfficiency();
+                const photonCount = Math.floor(this.lightIntensity * efficiency * 0.05);
+                
+                for (let i = 0; i < photonCount; i++) {
+                    if (Math.random() < 0.3) {
+                        this.photons.push({
+                            x: Math.random() * this.simCanvas.width,
+                            y: 0,
+                            targetY: this.simCanvas.height * 0.4,
+                            speed: 3 + Math.random() * 2,
+                            color: this.wavelengthToColor(),
+                            absorbed: false
+                        });
+                    }
+                }
+            }
+
+            updatePhotons() {
+                for (let i = this.photons.length - 1; i >= 0; i--) {
+                    const photon = this.photons[i];
+                    photon.y += photon.speed;
+
+                    if (photon.y >= photon.targetY && !photon.absorbed) {
+                        photon.absorbed = true;
+                        this.photonCount++;
+
+                        const psIIX = this.simCanvas.width * 0.25;
+                        const psIX = this.simCanvas.width * 0.75;
+
+                        if (Math.abs(photon.x - psIIX) < 80) {
+                            const e = this.electronChain.exciteElectronAtPSII();
+                            if (e) this.logDebug(`PSII: Electron #${e.id} excited by photon`);
+                        } else if (Math.abs(photon.x - psIX) < 80) {
+                            const e = this.electronChain.exciteElectronAtPSI();
+                            if (e) this.logDebug(`PSI: Electron #${e.id} excited by photon`);
+                        }
+                    }
+
+                    if (photon.y > this.simCanvas.height || photon.absorbed) {
+                        this.photons.splice(i, 1);
+                    }
+                }
+            }
+
+            drawMembrane() {
+                const ctx = this.simCtx;
+                const y = this.simCanvas.height * 0.4;
+
+                const gradient = ctx.createLinearGradient(0, y - 20, 0, y + 20);
+                gradient.addColorStop(0, 'rgba(255, 140, 0, 0.3)');
+                gradient.addColorStop(0.5, 'rgba(255, 200, 100, 0.6)');
+                gradient.addColorStop(1, 'rgba(255, 140, 0, 0.3)');
+
+                ctx.fillStyle = gradient;
+                ctx.fillRect(0, y - 20, this.simCanvas.width, 40);
+
+                ctx.strokeStyle = 'rgba(255, 220, 150, 0.8)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(0, y - 20);
+                ctx.lineTo(this.simCanvas.width, y - 20);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(0, y + 20);
+                ctx.lineTo(this.simCanvas.width, y + 20);
+                ctx.stroke();
+            }
+
+            drawPSComplex(name, x, color) {
+                const ctx = this.simCtx;
+                const y = this.simCanvas.height * 0.4;
+
+                ctx.fillStyle = color;
+                ctx.beginPath();
+                ctx.ellipse(x, y, 40, 25, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                ctx.fillStyle = '#fff';
+                ctx.font = 'bold 14px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText(name, x, y + 5);
+            }
+
+            drawPhotons() {
+                const ctx = this.simCtx;
+                for (const photon of this.photons) {
+                    ctx.fillStyle = photon.color;
+                    ctx.shadowColor = photon.color;
+                    ctx.shadowBlur = 10;
+                    ctx.beginPath();
+                    ctx.arc(photon.x, photon.y, 4, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+                }
+            }
+
+            updateStats() {
+                const stats = this.electronChain.getElectronStats();
+                document.getElementById('activeElectrons').textContent = stats.active;
+                document.getElementById('completedElectrons').textContent = this.completedCount;
+                document.getElementById('atPSII').textContent = stats.byState.at_psii + stats.byState.to_cytochrome;
+                document.getElementById('atPSI').textContent = stats.byState.at_psi;
+            }
+
+            logDebug(message) {
+                const time = new Date().toLocaleTimeString();
+                this.debugLogs.unshift(`[${time}] ${message}`);
+                if (this.debugLogs.length > 30) this.debugLogs.pop();
+                
+                const container = document.getElementById('debugOutput');
+                container.innerHTML = this.debugLogs.map(log => 
+                    `<div class="debug-line">${log}</div>`
+                ).join('');
+            }
+
+            animate() {
+                this.simCtx.clearRect(0, 0, this.simCanvas.width, this.simCanvas.height);
+
+                this.drawMembrane();
+                this.drawPSComplex('PSII', this.simCanvas.width * 0.25, '#4CAF50');
+                this.drawPSComplex('Cyt', this.simCanvas.width * 0.5, '#9C27B0');
+                this.drawPSComplex('PSI', this.simCanvas.width * 0.75, '#FF9800');
+
+                if (this.isRunning) {
+                    this.generatePhotons();
+                    this.updatePhotons();
+                    this.electronChain.update(1);
+                    this.updateStats();
+                }
+
+                this.drawPhotons();
+                this.electronChain.draw(true);
+
+                requestAnimationFrame(() => this.animate());
+            }
+        }
+
+        window.addEventListener('load', () => {
+            window.simulation = new PhotosynthesisSimulation();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>光合作用光反应模拟</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a472a 0%, #2d5a3d 50%, #1e3a2f 100%);
+            min-height: 100vh;
+            color: #fff;
+            overflow-x: hidden;
+        }
+        .header {
+            text-align: center;
+            padding: 20px;
+            background: rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(10px);
+        }
+        .header h1 {
+            font-size: 28px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+        .container {
+            display: flex;
+            padding: 20px;
+            gap: 20px;
+            height: calc(100vh - 80px);
+        }
+        .main-panel {
+            flex: 2;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        .canvas-container {
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 15px;
+            padding: 15px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+        #simulationCanvas {
+            width: 100%;
+            height: 400px;
+            border-radius: 10px;
+            background: linear-gradient(to bottom, #0a1628 0%, #1a3a5c 100%);
+        }
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+        }
+        .control-group {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 15px;
+            border-radius: 10px;
+            backdrop-filter: blur(5px);
+        }
+        .control-group h3 {
+            margin-bottom: 10px;
+            font-size: 16px;
+            color: #90EE90;
+        }
+        .control-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 14px;
+        }
+        .control-group input[type="range"] {
+            width: 100%;
+            margin-bottom: 5px;
+        }
+        .value-display {
+            text-align: center;
+            font-weight: bold;
+            color: #FFD700;
+        }
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+        .stat-item {
+            background: rgba(255, 255, 255, 0.15);
+            padding: 10px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .stat-label {
+            font-size: 12px;
+            color: #aaa;
+        }
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #00FF7F;
+        }
+        .side-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        .chart-container {
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 15px;
+            padding: 15px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+        .chart-container h3 {
+            margin-bottom: 10px;
+            color: #90EE90;
+        }
+        #chartCanvas {
+            width: 100%;
+            height: 200px;
+            border-radius: 8px;
+            background: rgba(0, 0, 0, 0.3);
+        }
+        .records-container {
+            flex: 1;
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 15px;
+            padding: 15px;
+            overflow-y: auto;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+        .records-container h3 {
+            margin-bottom: 10px;
+            color: #90EE90;
+        }
+        .record-item {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            font-size: 12px;
+        }
+        .record-item .time {
+            color: #aaa;
+            font-size: 10px;
+        }
+        .btn {
+            background: linear-gradient(135deg, #4CAF50 0%, #45a049 100%);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(76, 175, 80, 0.4);
+        }
+        .btn-group {
+            display: flex;
+            gap: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🌱 光合作用光反应模拟系统</h1>
+    </div>
+    <div class="container">
+        <div class="main-panel">
+            <div class="canvas-container">
+                <canvas id="simulationCanvas"></canvas>
+            </div>
+            <div class="controls">
+                <div class="control-group">
+                    <h3>⚡ 光强度调节</h3>
+                    <label>光强</label>
+                    <input type="range" id="lightIntensity" min="0" max="100" value="50">
+                    <div class="value-display" id="lightIntensityValue">50%</div>
+                </div>
+                <div class="control-group">
+                    <h3>🌈 光波长调节</h3>
+                    <label>波长 (nm)</label>
+                    <input type="range" id="wavelength" min="400" max="700" value="500">
+                    <div class="value-display" id="wavelengthValue">500 nm</div>
+                </div>
+            </div>
+            <div class="stats">
+                <div class="stat-item">
+                    <div class="stat-label">氧气释放速率</div>
+                    <div class="stat-value" id="oxygenRate">0.0</div>
+                    <div style="font-size: 12px;">μmol/s</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">ATP合成速率</div>
+                    <div class="stat-value" id="atpRate">0.0</div>
+                    <div style="font-size: 12px;">μmol/s</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">电子传递速率</div>
+                    <div class="stat-value" id="electronRate">0.0</div>
+                    <div style="font-size: 12px;">e⁻/s</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">光子吸收数</div>
+                    <div class="stat-value" id="photonCount">0</div>
+                </div>
+            </div>
+            <div class="btn-group">
+                <button class="btn" id="startBtn">▶ 开始模拟</button>
+                <button class="btn" id="pauseBtn">⏸ 暂停</button>
+                <button class="btn" id="resetBtn">🔄 重置</button>
+                <button class="btn" id="recordBtn">📝 保存记录</button>
+            </div>
+        </div>
+        <div class="side-panel">
+            <div class="chart-container">
+                <h3>📈 电子传递速率曲线</h3>
+                <canvas id="chartCanvas"></canvas>
+            </div>
+            <div class="records-container">
+                <h3>📋 实验记录</h3>
+                <div id="recordsList"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
